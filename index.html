@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SaharaAI - Demo</title>
+    <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * { font-family: 'Poppins', sans-serif; }
+        body { background-color: #0a1628; }
+        .typing-dot { animation: typing 1.4s infinite; }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes typing { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+        .gold-gradient { background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    </style>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        navy: { DEFAULT: '#0a1628', card: '#1a2942', light: '#243656' },
+                        gold: { DEFAULT: '#FFD700', hover: '#FFC200' },
+                        urgent: '#ef4444', moderate: '#f59e0b', open: '#22c55e'
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        // Mock data for demo
+        const mockResults = {
+            eligible_schemes: [
+                {
+                    id: 'pmjjby',
+                    name: 'PMJJBY',
+                    full_name: 'Pradhan Mantri Jeevan Jyoti Bima Yojana',
+                    category: 'life_insurance',
+                    benefit_amount: '₹2,00,000',
+                    benefit_type: 'lump_sum',
+                    urgency: 'high',
+                    deadline_days: 60,
+                    description: 'A one-year renewable life insurance scheme providing ₹2 lakh coverage for death due to any cause.',
+                    marathi_name: 'प्रधानमंत्री जीवन ज्योती बीमा योजना',
+                    documents_required: ['Death Certificate', 'Aadhaar Card', 'Bank Passbook', 'Nominee Aadhaar'],
+                    application_portal: 'https://jansuraksha.gov.in'
+                },
+                {
+                    id: 'epfo',
+                    name: 'EPFO Death Benefit',
+                    full_name: 'EPFO Employees Deposit Linked Insurance',
+                    category: 'life_insurance',
+                    benefit_amount: '₹2,50,000+',
+                    benefit_type: 'lump_sum',
+                    urgency: 'medium',
+                    deadline_days: null,
+                    description: 'Insurance benefit for private sector employees who were EPF members. Amount depends on EPF balance.',
+                    marathi_name: 'ईपीएफओ मृत्यू लाभ योजना',
+                    documents_required: ['Death Certificate', 'UAN Number', 'Employer Certificate', 'Bank Details'],
+                    application_portal: 'https://www.epfindia.gov.in'
+                },
+                {
+                    id: 'widow_pension',
+                    name: 'Maharashtra Widow Pension',
+                    full_name: 'Sanjay Gandhi Niradhar Anudan Yojana',
+                    category: 'pension',
+                    benefit_amount: '₹1,500/month',
+                    benefit_type: 'monthly',
+                    urgency: 'high',
+                    deadline_days: 90,
+                    description: 'Monthly pension of ₹1,500 for destitute widows in Maharashtra. Income must be below ₹21,000/year.',
+                    marathi_name: 'संजय गांधी निराधार अनुदान योजना',
+                    documents_required: ['Death Certificate', 'Wife Aadhaar', 'Income Certificate', 'BPL Card'],
+                    application_portal: 'https://aaplesarkar.mahaonline.gov.in'
+                },
+                {
+                    id: 'housing',
+                    name: 'PMAY Widow Priority',
+                    full_name: 'Pradhan Mantri Awas Yojana',
+                    category: 'housing',
+                    benefit_amount: '₹2,50,000 subsidy',
+                    benefit_type: 'lump_sum',
+                    urgency: 'low',
+                    deadline_days: null,
+                    description: 'Priority allotment and enhanced subsidy for widows under PMAY. Interest subsidy up to 6.5%.',
+                    marathi_name: 'प्रधानमंत्री आवास योजना',
+                    documents_required: ['Aadhaar Card', 'Income Certificate', 'Bank Passbook', 'Woman Ownership Docs'],
+                    application_portal: 'https://pmaymis.gov.in'
+                }
+            ],
+            total_lump_sum: '₹4,50,000+',
+            total_monthly: '₹1,500',
+            urgent_count: 2,
+            moderate_count: 1,
+            open_count: 1,
+            document_checklist: [
+                { document: 'Death Certificate', estimated_days: 7 },
+                { document: 'Aadhaar Card', estimated_days: 0 },
+                { document: 'Bank Passbook', estimated_days: 0 },
+                { document: 'Income Certificate', estimated_days: 7 },
+                { document: 'Employer Certificate', estimated_days: 3 },
+                { document: 'BPL Card', estimated_days: 0 }
+            ],
+            personalized_message: 'Based on your profile in Maharashtra with private employment, your family (spouse, children) may be entitled to 4 government schemes. We have identified 2 urgent schemes with approaching deadlines.'
+        };
+
+        const openingMessages = {
+            en: "Namaste 🙏 We're so sorry for your loss. We're here to help you find every scheme your family is entitled to. Which state are you currently in?",
+            hi: "नमस्ते 🙏 हमें आपके दुख का बहुत अफसोस है। हम आपके परिवार के लिए हर योजना खोजने में मदद करने के लिए यहां हैं। आप किस राज्य में रहते हैं?",
+            mr: "नमस्कार 🙏 आपल्या दुःखाबद्दल आम्हाला खंत आहे. आम्ही तुमच्या कुटुंबाला मिळणाऱ्या प्रत्येक योजना शोधण्यात मदत करण्यासाठी येथे आहोत. तुम्ही सध्या कोणत्या राज्यात राहता?"
+        };
+
+        // Chat Window Component
+        function ChatWindow({ onComplete }) {
+            const [messages, setMessages] = useState([]);
+            const [inputText, setInputText] = useState('');
+            const [isLoading, setIsLoading] = useState(false);
+            const [language, setLanguage] = useState('en');
+            const [step, setStep] = useState(0);
+            const messagesEndRef = useRef(null);
+
+            const questions = [
+                { key: 'state', text: { en: "Which state are you currently in?", hi: "आप किस राज्य में रहते हैं?", mr: "तुम्ही कोणत्या राज्यात राहता?" } },
+                { key: 'employment', text: { en: "What was your loved one's employment type? (government/private/farmer/daily wage)", hi: "आपके प्रियजन का रोजगार प्रकार क्या था? (सरकारी/निजी/किसान/मजदूरी)", mr: "तुमच्या प्रियजनाचा रोजगार प्रकार काय होता? (सरकारी/खाजगी/शेतकी/मजदूरी)" } },
+                { key: 'bank', text: { en: "Did they have a bank account? (yes/no)", hi: "क्या उनका बैंक खाता था? (हां/नहीं)", mr: "त्यांचे बँक खाते होते का? (होय/नाही)" } },
+                { key: 'age', text: { en: "What was their age?", hi: "उनकी उम्र क्या थी?", mr: "त्यांचे वय किती होते?" } },
+                { key: 'family', text: { en: "Who is in your family? (spouse/children/parents)", hi: "आपके परिवार में कौन है? (पति/पत्नी/बच्चे/माता-पिता)", mr: "तुमच्या कुटुंबात कोण आहे? (पती/पत्नी/मुले/पालक)" } }
+            ];
+
+            useEffect(() => {
+                setMessages([{ text: openingMessages[language], isUser: false, timestamp: new Date() }]);
+            }, [language]);
+
+            useEffect(() => {
+                messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+            }, [messages]);
+
+            const handleSend = () => {
+                if (!inputText.trim() || isLoading) return;
+
+                const userMessage = { text: inputText, isUser: true, timestamp: new Date() };
+                setMessages(prev => [...prev, userMessage]);
+                setInputText('');
+                setIsLoading(true);
+
+                // Simulate AI response
+                setTimeout(() => {
+                    let reply;
+                    if (step < questions.length) {
+                        reply = questions[step].text[language];
+                        setStep(step + 1);
+                    } else {
+                        reply = language === 'hi' ? "धन्यवाद! हम आपकी योग्यता की जांच कर रहे हैं..." :
+                                language === 'mr' ? "धन्यवाद! आम्ही तुमच्या पात्रतेची तपासणी करत आहोत..." :
+                                "Thank you! We're checking your eligibility...";
+                        setTimeout(() => onComplete(), 1500);
+                    }
+
+                    const aiMessage = { text: reply, isUser: false, timestamp: new Date() };
+                    setMessages(prev => [...prev, aiMessage]);
+                    setIsLoading(false);
+                }, 800);
+            };
+
+            const handleKeyPress = (e) => {
+                if (e.key === 'Enter') handleSend();
+            };
+
+            return (
+                <div className="flex flex-col h-screen bg-navy">
+                    {/* Top Bar */}
+                    <div className="flex items-center justify-between px-6 py-4 bg-navy-card border-b border-navy-light">
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 rounded-full bg-gold flex items-center justify-center">
+                                <i className="fas fa-hands-holding-circle text-navy text-xl"></i>
+                            </div>
+                            <div>
+                                <h1 className="text-xl font-bold text-gold">SaharaAI</h1>
+                                <p className="text-xs text-gray-400">
+                                    {language === 'hi' ? 'सरकारी योजना सहायक' : 
+                                     language === 'mr' ? 'सरकारी योजना सहाय्यक' : 
+                                     'Government Scheme Assistant'}
+                                </p>
+                            </div>
+                        </div>
+                        <div className="flex bg-navy rounded-lg p-1">
+                            {['en', 'hi', 'mr'].map((code) => (
+                                <button
+                                    key={code}
+                                    onClick={() => setLanguage(code)}
+                                    className={`px-3 py-1 rounded-md text-sm font-medium transition-all ${
+                                        language === code ? 'bg-gold text-navy' : 'text-gray-400 hover:text-white'
+                                    }`}
+                                >
+                                    {code.toUpperCase()}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Messages */}
+                    <div className="flex-1 overflow-y-auto px-4 py-6 space-y-4">
+                        {messages.map((msg, idx) => (
+                            <div key={idx} className={`flex ${msg.isUser ? 'justify-end' : 'justify-start'}`}>
+                                <div className={`max-w-[80%] px-4 py-3 rounded-2xl ${
+                                    msg.isUser ? 'bg-gold text-navy rounded-br-none' : 'bg-navy-card text-white border border-navy-light rounded-bl-none'
+                                }`}>
+                                    <p className="text-sm leading-relaxed">{msg.text}</p>
+                                </div>
+                            </div>
+                        ))}
+                        {isLoading && (
+                            <div className="flex justify-start">
+                                <div className="bg-navy-card border border-navy-light px-4 py-3 rounded-2xl rounded-bl-none">
+                                    <div className="flex gap-1">
+                                        <span className="w-2 h-2 bg-gold rounded-full typing-dot"></span>
+                                        <span className="w-2 h-2 bg-gold rounded-full typing-dot"></span>
+                                        <span className="w-2 h-2 bg-gold rounded-full typing-dot"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                        <div ref={messagesEndRef} />
+                    </div>
+
+                    {/* Input */}
+                    <div className="px-4 py-4 bg-navy-card border-t border-navy-light">
+                        <div className="max-w-4xl mx-auto flex gap-3">
+                            <input
+                                type="text"
+                                value={inputText}
+                                onChange={(e) => setInputText(e.target.value)}
+                                onKeyPress={handleKeyPress}
+                                placeholder="Type your message..."
+                                className="flex-1 bg-navy text-white px-4 py-3 rounded-xl border border-navy-light focus:border-gold transition-all placeholder-gray-500"
+                                disabled={isLoading}
+                            />
+                            <button
+                                onClick={handleSend}
+                                disabled={!inputText.trim() || isLoading}
+                                className="bg-gold hover:bg-gold-hover text-navy px-6 py-3 rounded-xl font-semibold transition-all disabled:opacity-50 flex items-center gap-2"
+                            >
+                                <i className="fas fa-paper-plane"></i>
+                                <span className="hidden sm:inline">Send</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Results Card Component
+        function ResultsCard({ onStartNew }) {
+            const [expandedId, setExpandedId] = useState(null);
+            const [showDocs, setShowDocs] = useState(false);
+
+            const urgencyColors = {
+                high: 'bg-urgent/20 text-urgent border-urgent/30',
+                medium: 'bg-moderate/20 text-moderate border-moderate/30',
+                low: 'bg-open/20 text-open border-open/30'
+            };
+
+            const categoryColors = {
+                life_insurance: 'bg-blue-500/20 text-blue-400',
+                pension: 'bg-purple-500/20 text-purple-400',
+                housing: 'bg-orange-500/20 text-orange-400'
+            };
+
+            return (
+                <div className="min-h-screen bg-navy pb-20">
+                    {/* Header */}
+                    <div className="bg-navy-card border-b border-navy-light px-6 py-6">
+                        <div className="max-w-6xl mx-auto flex items-center justify-between">
+                            <h1 className="text-2xl font-bold text-gold">SaharaAI</h1>
+                            <button onClick={onStartNew} className="text-sm text-gray-400 hover:text-gold">
+                                <i className="fas fa-rotate-right mr-2"></i>Start New
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
+                        {/* Hero Card */}
+                        <div className="bg-navy-card border-2 border-gold rounded-2xl p-6 md:p-8">
+                            <div className="text-center mb-6">
+                                <p className="text-gray-400 mb-2">Your family may be entitled to</p>
+                                <h2 className="text-4xl md:text-6xl font-bold gold-gradient mb-2">{mockResults.total_lump_sum}</h2>
+                                <p className="text-gray-300">across {mockResults.eligible_schemes.length} government schemes</p>
+                                {mockResults.total_monthly && (
+                                    <span className="inline-block mt-3 bg-gold/10 px-4 py-1 rounded-full text-gold text-sm border border-gold/30">
+                                        + {mockResults.total_monthly}/month
+                                    </span>
+                                )}
+                            </div>
+
+                            {/* Urgency Summary */}
+                            <div className="grid grid-cols-3 gap-4 max-w-lg mx-auto mb-6">
+                                <div className="text-center p-4 bg-navy rounded-xl">
+                                    <div className="text-2xl font-bold text-urgent">{mockResults.urgent_count}</div>
+                                    <p className="text-xs text-gray-400">Urgent</p>
+                                </div>
+                                <div className="text-center p-4 bg-navy rounded-xl">
+                                    <div className="text-2xl font-bold text-moderate">{mockResults.moderate_count}</div>
+                                    <p className="text-xs text-gray-400">Moderate</p>
+                                </div>
+                                <div className="text-center p-4 bg-navy rounded-xl">
+                                    <div className="text-2xl font-bold text-open">{mockResults.open_count}</div>
+                                    <p className="text-xs text-gray-400">Open</p>
+                                </div>
+                            </div>
+
+                            <div className="p-4 bg-navy rounded-xl border-l-4 border-gold">
+                                <p className="text-gray-300 text-sm">{mockResults.personalized_message}</p>
+                            </div>
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="flex flex-col sm:flex-row gap-4">
+                            <button className="flex-1 bg-gold hover:bg-gold-hover text-navy font-semibold py-4 px-6 rounded-xl transition-all flex items-center justify-center gap-2">
+                                <i className="fas fa-download"></i> Download PDF Report
+                            </button>
+                            <button 
+                                onClick={() => setShowDocs(!showDocs)}
+                                className="flex-1 bg-navy-card hover:bg-navy-light text-gold border border-gold/30 font-semibold py-4 px-6 rounded-xl transition-all"
+                            >
+                                {showDocs ? 'Hide Documents' : `View Documents (${mockResults.document_checklist.length})`}
+                            </button>
+                        </div>
+
+                        {/* Document Checklist */}
+                        {showDocs && (
+                            <div className="bg-navy-card border border-navy-light rounded-2xl p-6">
+                                <h3 className="text-lg font-semibold text-white mb-4"><i className="fas fa-clipboard-check text-gold mr-2"></i>Documents You Need</h3>
+                                <div className="space-y-2">
+                                    {mockResults.document_checklist.map((doc, idx) => (
+                                        <div key={idx} className="flex items-center justify-between p-3 bg-navy rounded-lg">
+                                            <div className="flex items-center gap-3">
+                                                <input type="checkbox" className="w-5 h-5 accent-gold" />
+                                                <span className="text-gray-300 text-sm">{doc.document}</span>
+                                            </div>
+                                            <span className="text-xs text-gray-500">
+                                                <i className="fas fa-clock mr-1"></i>
+                                                {doc.estimated_days === 0 ? 'Ready' : `${doc.estimated_days} days`}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Schemes List */}
+                        <div>
+                            <h3 className="text-xl font-semibold text-white mb-4">Your Eligible Schemes</h3>
+                            <div className="space-y-4">
+                                {mockResults.eligible_schemes.map((scheme) => (
+                                    <div key={scheme.id} className="bg-navy-card border border-navy-light rounded-xl overflow-hidden">
+                                        <div 
+                                            className="p-5 cursor-pointer"
+                                            onClick={() => setExpandedId(expandedId === scheme.id ? null : scheme.id)}
+                                        >
+                                            <div className="flex items-start justify-between gap-4">
+                                                <div className="flex-1">
+                                                    <div className="flex items-center gap-2 mb-2 flex-wrap">
+                                                        <span className={`px-2 py-1 rounded-full text-xs font-medium border ${urgencyColors[scheme.urgency]}`}>
+                                                            <i className="fas fa-clock mr-1"></i>
+                                                            {scheme.urgency === 'high' ? 'High Priority' : scheme.urgency === 'medium' ? 'Moderate' : 'Open'}
+                                                        </span>
+                                                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${categoryColors[scheme.category] || 'bg-gray-500/20 text-gray-400'}`}>
+                                                            {scheme.category.replace('_', ' ').toUpperCase()}
+                                                        </span>
+                                                    </div>
+                                                    <h4 className="text-lg font-semibold text-white">{scheme.name}</h4>
+                                                    <p className="text-sm text-gray-400">{scheme.full_name}</p>
+                                                    {scheme.marathi_name && <p className="text-xs text-gray-500 mt-1">| {scheme.marathi_name}</p>}
+                                                </div>
+                                                <div className="text-right">
+                                                    <p className="text-2xl font-bold text-gold">{scheme.benefit_amount}</p>
+                                                    <p className="text-xs text-gray-500 capitalize">{scheme.benefit_type.replace('_', ' ')}</p>
+                                                </div>
+                                            </div>
+
+                                            {scheme.deadline_days && scheme.urgency === 'high' && (
+                                                <div className="mt-3 p-3 bg-urgent/10 border border-urgent/30 rounded-lg flex items-center gap-2">
+                                                    <i className="fas fa-exclamation-triangle text-urgent"></i>
+                                                    <span className="text-sm text-urgent font-medium">Apply within {scheme.deadline_days} days</span>
+                                                </div>
+                                            )}
+
+                                            <div className="flex items-center justify-center mt-4 text-gray-500">
+                                                <i className={`fas fa-chevron-${expandedId === scheme.id ? 'up' : 'down'}`}></i>
+                                            </div>
+                                        </div>
+
+                                        {expandedId === scheme.id && (
+                                            <div className="border-t border-navy-light p-5 bg-navy/50">
+                                                <p className="text-gray-300 text-sm mb-4">{scheme.description}</p>
+                                                
+                                                <h5 className="text-sm font-semibold text-gold mb-3"><i className="fas fa-file-alt mr-2"></i>Required Documents</h5>
+                                                <ul className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-4">
+                                                    {scheme.documents_required.map((doc, idx) => (
+                                                        <li key={idx} className="flex items-center gap-2 text-sm text-gray-400">
+                                                            <span className="w-1.5 h-1.5 bg-gold rounded-full"></span>
+                                                            {doc}
+                                                        </li>
+                                                    ))}
+                                                </ul>
+
+                                                <a
+                                                    href={scheme.application_portal}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-flex items-center gap-2 bg-gold hover:bg-gold-hover text-navy font-semibold px-6 py-3 rounded-lg transition-all"
+                                                >
+                                                    Apply Now <i className="fas fa-external-link-alt"></i>
+                                                </a>
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        {/* Footer */}
+                        <div className="text-center text-xs text-gray-500 mt-8 p-4 border-t border-navy-light">
+                            <p>SaharaAI provides guidance only — please verify at official government portals</p>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        // Main App
+        function App() {
+            const [view, setView] = useState('chat');
+
+            const handleComplete = () => {
+                setView('results');
+            };
+
+            const handleStartNew = () => {
+                setView('chat');
+            };
+
+            return view === 'chat' ? 
+                <ChatWindow onComplete={handleComplete} /> : 
+                <ResultsCard onStartNew={handleStartNew} />;
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
